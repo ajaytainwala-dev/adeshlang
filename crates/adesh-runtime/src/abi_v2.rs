@@ -200,12 +200,15 @@ pub fn ffi_guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn adesh_runtime_v2_negotiate(
+pub unsafe extern "C" fn adesh_runtime_v2_negotiate(
     request: *const AdeshV2VersionRequest,
     response: *mut AdeshV2VersionResponse,
 ) -> AdeshV2Status {
     ffi_guard(AdeshV2Status::Panic, || {
         if request.is_null() || response.is_null() { return AdeshV2Status::InvalidPointer; }
+        // SAFETY: this function is an unsafe FFI contract; callers must pass
+        // valid, writable objects for the declared sizes. Null is rejected
+        // before dereference, but Rust cannot prove foreign pointer validity.
         let request = unsafe { &*request };
         let response = unsafe { &mut *response };
         if request.size < std::mem::size_of::<AdeshV2VersionRequest>() as u32
