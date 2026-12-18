@@ -139,7 +139,9 @@ impl AdeshV2Runtime {
 
     pub fn insert<T: Any + Send + Sync>(&self, kind: AdeshV2HandleKind, value: T) -> Result<AdeshV2Handle, AdeshV2Status> {
         let mut table = self.table.lock().map_err(|_| AdeshV2Status::RuntimeFailure)?;
-        let slot = table.slots.iter().position(Option::is_none).unwrap_or_else(|| {
+        let slot = table.slots.iter().enumerate().find_map(|(index, entry)| {
+            (entry.is_none() && table.generations[index] != 0).then_some(index)
+        }).unwrap_or_else(|| {
             table.slots.push(None);
             table.generations.push(1);
             table.slots.len() - 1
@@ -171,13 +173,13 @@ impl AdeshV2Runtime {
     pub fn release(&self, handle: AdeshV2Handle, expected: Option<AdeshV2HandleKind>) -> AdeshV2Status {
         let mut table = match self.table.lock() { Ok(table) => table, Err(_) => return AdeshV2Status::RuntimeFailure };
         let (_, generation, slot, _) = handle.unpack();
-        if Self::locate(&table, handle, expected).is_err() { return self.contains(handle, expected); }
+        if let Err(status) = Self::locate(&table, handle, expected) { return status; }
         let slot = slot as usize;
         table.slots[slot] = None;
         let next = table.generations[slot].checked_add(1);
         table.generations[slot] = match next {
             Some(value) if value <= AdeshV2Handle::GENERATION_MASK as u32 => value,
-            _ => u32::MAX,
+            _ => 0,
         };
         let _ = generation;
         AdeshV2Status::Ok
