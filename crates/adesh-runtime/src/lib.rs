@@ -12,6 +12,7 @@
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
 pub mod abi;
+pub mod abi_v2;
 pub mod abi_v1;
 pub mod allocator;
 pub mod allocator_v2;
