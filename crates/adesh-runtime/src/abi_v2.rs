@@ -199,7 +199,7 @@ pub fn ffi_guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn adesh_runtime_v2_negotiate(
     request: *const AdeshV2VersionRequest,
     response: *mut AdeshV2VersionResponse,
