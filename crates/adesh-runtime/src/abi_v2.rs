@@ -253,4 +253,22 @@ mod tests {
     fn panic_is_contained() {
         assert_eq!(ffi_guard(7_u32, || panic!("boundary")), 7);
     }
+
+    #[test]
+    fn concurrent_lookup_and_release_are_serialized() {
+        let runtime = std::sync::Arc::new(AdeshV2Runtime::new(9));
+        let handle = runtime.insert(AdeshV2HandleKind::Value, 99_u64).unwrap();
+        let mut workers = Vec::new();
+        for _ in 0..8 {
+            let runtime = std::sync::Arc::clone(&runtime);
+            workers.push(std::thread::spawn(move || {
+                for _ in 0..100 {
+                    let _ = runtime.contains(handle, Some(AdeshV2HandleKind::Value));
+                }
+            }));
+        }
+        assert_eq!(runtime.release(handle, Some(AdeshV2HandleKind::Value)), AdeshV2Status::Ok);
+        for worker in workers { worker.join().unwrap(); }
+        assert_eq!(runtime.contains(handle, Some(AdeshV2HandleKind::Value)), AdeshV2Status::StaleHandle);
+    }
 }
